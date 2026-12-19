@@ -705,10 +705,11 @@
                         Po wrzuceniu strony na serwer wyślij 1 testowe zapytanie i kliknij
                         link aktywacyjny w mailu od FormSubmit na skrzynce owagawa@ta.pl.
                     -->
-                    <form id="inquiry-form" action="https://formsubmit.co/countermacio@gmail.com" method="POST" novalidate class="space-y-4">
+                    <form id="inquiry-form" action="https://formsubmit.co/owagawa@ta.pl" method="POST" novalidate class="space-y-4">
                         <input type="hidden" name="_subject" id="form-subject" value="Zapytanie o rezerwację – Pensjonat AGAWA">
                         <input type="hidden" name="_template" value="table">
                         <input type="hidden" name="_captcha" value="false">
+                        <input type="hidden" name="_next" value="https://countermacio.github.io/AGAWA/?wyslano=1#rezerwacja">
                         <input type="hidden" name="liczba_nocy" id="form-nights" value="">
                         <input type="hidden" name="szacunkowa_kwota" id="form-estimate" value="">
                         <!-- Honeypot antyspamowy FormSubmit -->
@@ -1578,16 +1579,32 @@
             return `mailto:owagawa@ta.pl?subject=${encodeURIComponent(subjectText)}&body=${encodeURIComponent(body)}`;
         }
 
-        form?.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            if (document.getElementById('form-honey')?.value) return;
+        // Pokaż zielone potwierdzenie po powrocie z FormSubmit
+        if (new URLSearchParams(window.location.search).get('wyslano') === '1') {
+            showFeedback('✓ Dziękujemy! Twoje zapytanie zostało wysłane. Skontaktujemy się z Tobą najszybciej jak to możliwe.', 'success');
+            history.replaceState(null, '', window.location.pathname + '#rezerwacja');
+        }
+
+        // Odblokuj przycisk po powrocie przyciskiem Wstecz
+        window.addEventListener('pageshow', () => {
+            if (submitBtn) submitBtn.disabled = false;
+            if (submitLabel) submitLabel.textContent = 'Wyślij zapytanie o wolny termin';
+        });
+
+        form?.addEventListener('submit', (e) => {
+            if (document.getElementById('form-honey')?.value) {
+                e.preventDefault();
+                return;
+            }
 
             if (!form.checkValidity()) {
+                e.preventDefault();
                 form.reportValidity();
                 showFeedback('Uzupełnij proszę wymagane pola oznaczone gwiazdką (*) oraz zaakceptuj zgodę RODO.', 'error');
                 return;
             }
             if (checkoutEl.value <= checkinEl.value) {
+                e.preventDefault();
                 showFeedback('Data wyjazdu musi być późniejsza niż data przyjazdu.', 'error');
                 return;
             }
@@ -1598,13 +1615,13 @@
             const notes = document.getElementById('form-notes').value.trim();
             const subjectText = `Zapytanie o rezerwację: ${checkinEl.value} – ${checkoutEl.value} (${name})`;
             document.getElementById('form-subject').value = subjectText;
-            const mailtoUrl = buildMailtoHref(subjectText, name, phone, email, notes);
 
-            // FormSubmit wymaga uruchomienia strony przez HTTP/HTTPS (na hostingu)
             if (window.location.protocol === 'file:') {
+                e.preventDefault();
+                const mailtoUrl = buildMailtoHref(subjectText, name, phone, email, notes);
                 showFeedback(
-                    `Podgląd lokalny z dysku: bezpośrednia wysyłka przez FormSubmit zadziała automatycznie po wrzuceniu strony na hosting. ` +
-                    `<a href="${mailtoUrl}" class="font-bold underline text-baltic">Kliknij tutaj, aby otworzyć gotowego maila</a> lub zadzwoń: <a href="tel:+48665097710" class="font-bold underline">665 097 710</a>.`,
+                    `Podgląd lokalny z dysku: bezpośrednia wysyłka zadziała na GitHub Pages. ` +
+                    `<a href="${mailtoUrl}" class="font-bold underline text-baltic">Otwórz gotowego maila</a>.`,
                     'info'
                 );
                 return;
@@ -1612,53 +1629,8 @@
 
             submitBtn.disabled = true;
             submitLabel.textContent = 'Wysyłanie zapytania...';
-
-            const payload = {
-                _subject: subjectText,
-                _template: 'table',
-                _captcha: 'false',
-                _honey: '',
-                'Imię i nazwisko': name,
-                'Telefon': phone,
-                'E-mail': email || 'Nie podano',
-                'Data przyjazdu': checkinEl.value,
-                'Data wyjazdu': checkoutEl.value,
-                'Długość pobytu': nightsInput.value || '-',
-                'Szacunkowa kwota': estimateInput.value || '-',
-                'Wybrany pokój': roomSelect.value,
-                'Liczba osób': guestsSelect.value,
-                'Dodatkowe pytania': notes || 'Brak'
-            };
-            if (email) payload._replyto = email;
-
-            try {
-                const res = await fetch(FORMSUBMIT_AJAX_URL, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify(payload)
-                });
-                const data = await res.json().catch(() => ({}));
-                if (res.ok && (data.success === 'true' || data.success === true)) {
-                    showFeedback('✓ Dziękujemy! Twoje zapytanie zostało wysłane na adres <strong>owagawa@ta.pl</strong>. Skontaktujemy się z Tobą najszybciej jak to możliwe.', 'success');
-                    form.reset();
-                    updateStaySummary();
-                } else {
-                    throw new Error(data.message || 'Błąd wysyłki');
-                }
-            } catch {
-                showFeedback(
-                    `Nie udało się wysłać formularza automatycznie. Możesz <a href="${mailtoUrl}" class="font-bold underline">wysłać wiadomość przez swoją pocztę</a> albo zadzwonić bezpośrednio: <a href="tel:+48665097710" class="font-bold underline">665 097 710</a>.`,
-                    'error'
-                );
-            } finally {
-                submitBtn.disabled = false;
-                submitLabel.textContent = 'Wyślij zapytanie o wolny termin';
-            }
         });
-
+        
         // 9. Galeria Lightbox (naprawione ponowne otwieranie + swipe na telefonie)
         const galleryItems = [...document.querySelectorAll('.gallery-item')];
         const lightbox = document.getElementById('lightbox');
