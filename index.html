@@ -761,7 +761,7 @@
                             </div>
                             <div>
                                 <label for="form-phone" class="label">Telefon *</label>
-                                <input type="tel" id="form-phone" name="telefon" required autocomplete="tel" inputmode="tel" pattern="[0-9+\s\-()]{9,}" placeholder="np. 600 100 200" class="field">
+                                <input type="tel" id="form-phone" name="telefon" required autocomplete="tel" inputmode="tel" pattern="[0-9+\s()-]{9,}" placeholder="np. 600 100 200" class="field">
                             </div>
                         </div>
 
@@ -1630,7 +1630,7 @@
             submitBtn.disabled = true;
             submitLabel.textContent = 'Wysyłanie zapytania...';
         });
-        
+
         // 9. Galeria Lightbox (naprawione ponowne otwieranie + swipe na telefonie)
         const galleryItems = [...document.querySelectorAll('.gallery-item')];
         const lightbox = document.getElementById('lightbox');
